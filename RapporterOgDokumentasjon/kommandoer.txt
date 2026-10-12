@@ -1,0 +1,69 @@
+Testserie 20261012Klasserom2 - kommandoer brukt i prosesseringen
+================================================================
+Dato:        2026-10-12
+Flyt:        gui/sfcwRadarKlasserom.grc
+Frekvens:    1,000 GHz + 128 x 10 MHz (bin 11,7 cm, maks 15,0 m)
+Gain:        TX 40 / RX 40 / ref 20 dB, bias-tee av
+Skript:      script/scora_ascan.py
+Kjoeres fra: ~/bladerf_sfcw_radar/data/20261012Klasserom2
+
+Kjente avstander (maalt med maalebaand fra antennene):
+  Person              1,50 m
+  Reflektor           2,50 m (flyttet ca. 30 grader til venstre etter referansemaalingen)
+  Kjoeleskap (doer)   4,15 m (gjenmaalt)
+  Vegg                4,75 m (gjenmaalt)
+
+Offset fra referansene: reflektor 1,37 m, kjoeleskap 1,24 m, vegg ca. 1,20 m
+Snitt 1,27 m, spredning ca. +/-0,09 m. Kjoeringene under brukte 1,37 m (reflektoren).
+
+MERK: Bare sveip 0 var gyldig i alle maalinger (sveip 1-3 forkastet,
+"Requested timestamp is in the past" i konsollen). Alle resultater bygger paa 1 sveip.
+
+
+# Steg 0: Gaa til mappen
+cd ~/bladerf_sfcw_radar/data/20261012Klasserom2
+
+# Steg 1: Gi tom-maalingen dato i navnet
+for f in tom_start_*; do mv "$f" "20261012_$f"; done
+
+# Steg 2: Offset fra vegg/kjoeleskap (tom-maaling alene, ukalibrert)
+# Resultat: topp 5,39 m (kjoeleskap, 4,15 m -> offset 1,24 m), topp ca. 5,95 m (vegg, 4,75 m -> offset ca. 1,20 m)
+python3 ../../script/scora_ascan.py \
+  --maal 20261012_tom_start --freq-step 10e6 --rmin 4 \
+  --ut 20261012_ascan_vegg.png
+
+# Steg 3: Offset fra reflektoren
+# Resultat: topp 3,87 m, 8,2 dB, ca. 25,7 dB over median -> offset 3,87 - 2,50 = 1,37 m
+python3 ../../script/scora_ascan.py \
+  --tom 20261012_tom_start --maal 20261012_ref_2.50m \
+  --freq-step 10e6 --rmin 2.5 --ut 20261012_ascan_ref.png
+
+# Steg 5: Kontroll av offset mot vegg/kjoeleskap
+python3 ../../script/scora_ascan.py \
+  --maal 20261012_tom_start --freq-step 10e6 --rmin 4 \
+  --offset 1.37 --ut 20261012_ascan_vegg_korrigert.png
+
+# Steg 6: Person med tom_start som bakgrunn
+# Resultat: person ca. 1,3 og 1,51 m (avlest i plottet). Skriptet valgte 4,02 m (kjoeleskapsrest).
+# Falsk topp ca. 2,9 m fra flyttet reflektor.
+python3 ../../script/scora_ascan.py \
+  --tom 20261012_tom_start --maal 20261012_maal_person_1.50m \
+  --freq-step 10e6 --offset 1.37 --ut 20261012_ascan_person.png
+
+# Steg 7: Person, bare ett sveip (identisk med steg 6 fordi bare 1 sveip var gyldig)
+python3 ../../script/scora_ascan.py \
+  --tom 20261012_tom_start --maal 20261012_maal_person_1.50m \
+  --freq-step 10e6 --offset 1.37 --max-sweeps 1 \
+  --ut 20261012_ascan_person_1sveip.png
+
+# Steg 8: Driftsjekk tom_slutt mot tom_start (uten offset)
+# Resultat: topp 4,22 m (= 2,85 m etter offset), -3,3 dB -> reflektoren flyttet i rommet
+python3 ../../script/scora_ascan.py \
+  --tom 20261012_tom_start --maal 20261012_tom_slutt \
+  --freq-step 10e6 --ut 20261012_ascan_drift.png
+
+# Kontroll: Person med tom_slutt som bakgrunn (HOVEDRESULTAT)
+# Resultat: toppen paa 2,9 m forsvant. Person ca. 1,3-1,5 m. Skriptet valgte 4,02 m (kjoeleskapsrest).
+python3 ../../script/scora_ascan.py \
+  --tom 20261012_tom_slutt --maal 20261012_maal_person_1.50m \
+  --freq-step 10e6 --offset 1.37 --ut 20261012_ascan_person_tomsluttKontroll.png

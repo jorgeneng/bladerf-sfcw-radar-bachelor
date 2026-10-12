@@ -94,7 +94,7 @@ blocks:
     gui_hint: 2,2,1,1
     label: ''
     type: string
-    value: /home/hui/bladerf_sfcw_radar/data/test_channel_extractor
+    value: /home/jorenge/bladerf_sfcw_radar/data/loopback/test1
   states:
     bus_sink: false
     bus_source: false
@@ -111,7 +111,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [768, 12.0]
+    coordinate: [1432, 232.0]
     rotation: 0
     state: enabled
 - name: isChirp
@@ -159,7 +159,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [568, 12.0]
+    coordinate: [1384, 304.0]
     rotation: 0
     state: enabled
 - name: pulse_amp
@@ -249,7 +249,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [672, 12.0]
+    coordinate: [1336, 232.0]
     rotation: 0
     state: enabled
 - name: transition_width
@@ -307,7 +307,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1136, 304.0]
+    coordinate: [1184, 416.0]
     rotation: 0
     state: disabled
 - name: blocks_stream_to_vector_1_0_0
@@ -325,7 +325,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [808, 240.0]
+    coordinate: [856, 352.0]
     rotation: 0
     state: enabled
 - name: blocks_stream_to_vector_1_0_1
@@ -343,7 +343,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [808, 288.0]
+    coordinate: [856, 400.0]
     rotation: 0
     state: enabled
 - name: low_pass_filter_0
@@ -367,7 +367,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [480, 164.0]
+    coordinate: [528, 280.0]
     rotation: 0
     state: enabled
 - name: low_pass_filter_0_0
@@ -391,7 +391,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [480, 452.0]
+    coordinate: [528, 568.0]
     rotation: 0
     state: enabled
 - name: qtgui_time_sink_x_1
@@ -488,7 +488,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [664, 332.0]
+    coordinate: [712, 440.0]
     rotation: 0
     state: enabled
 - name: scan_cont
@@ -506,7 +506,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [132.0, 112]
+    coordinate: [184.0, 224]
     rotation: 270
     state: enabled
 - name: scan_once
@@ -524,7 +524,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [132.0, 472]
+    coordinate: [184.0, 584]
     rotation: 90
     state: enabled
 - name: sfcwRadar_rangeProfileSink_1
@@ -569,7 +569,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1128, 288.0]
+    coordinate: [1176, 400.0]
     rotation: 0
     state: enabled
 - name: sfcwRadar_sfcw_radar_cc_0
@@ -602,7 +602,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [232, 212.0]
+    coordinate: [280, 320.0]
     rotation: 0
     state: enabled
 
