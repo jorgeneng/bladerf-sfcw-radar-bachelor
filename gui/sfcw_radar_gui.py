@@ -13,10 +13,7 @@ from gnuradio import qtgui
 from PyQt5 import QtCore
 from gnuradio import blocks
 from gnuradio import eng_notation
-from gnuradio import fft
-from gnuradio.fft import window
 from gnuradio import sfcwRadar
-import sip
 import threading
 from gnuradio import gr
 from gnuradio.filter import firdes
@@ -71,18 +68,18 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         self.chirp_bandwidth = chirp_bandwidth = 2e6
         self.tx_gain = tx_gain = 40
         self.transition_width = transition_width = chirp_bandwidth/2
-        self.start_freq = start_freq = 1e9
+        self.start_freq = start_freq = 2402e6
         self.scale = scale = 0
         self.samp_rate = samp_rate = 5e6
         self.rx_gain = rx_gain = 40
         self.ref_gain = ref_gain = 20
         self.pulse_amp = pulse_amp = 1
-        self.num_steps = num_steps = 128
+        self.num_steps = num_steps = 40
         self.mf_size = mf_size = recv_buf_len
         self.lp_dec = lp_dec = 1
         self.isChirp = isChirp = True
-        self.freq_step = freq_step = 10e6
-        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261012Klasserom2/20261012_tom_slutt'
+        self.freq_step = freq_step = 2e6
+        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261014KlasseromRiktigChirpB2GHz/20261014_ref_3.00m'
         self.cw_freq = cw_freq = 100e3
         self.cut_off = cut_off = chirp_bandwidth*1.2
 
@@ -131,7 +128,6 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
             self.top_grid_layout.setColumnStretch(c, 1)
         self.sfcwRadar_sfcw_radar_cc_0 = sfcwRadar.sfcw_radar_cc(int(start_freq), num_steps, int(freq_step), int(samp_rate), rx_gain, tx_gain, ref_gain, False, burst_len, recv_buf_len, 8, 2048, 4, pulse_amp, cw_freq, isChirp, int(chirp_bandwidth), 10)
         self.sfcwRadar_rawSamplesSink_0 = sfcwRadar.rawSamplesSink(file_prefix, int(start_freq), num_steps, int(samp_rate), rx_gain, tx_gain, ref_gain, False, burst_len, recv_buf_len, pulse_amp, cw_freq, isChirp, chirp_bandwidth)
-        self.sfcwRadar_channelResponseExtractor_0 = sfcwRadar.channelResponseExtractor(recv_buf_len, int(chirp_bandwidth), int(samp_rate), isChirp)
         self.scan_once = _scan_once_toggle_button = qtgui.MsgPushButton('scan_once', '',1,"default","default")
         self.scan_once = _scan_once_toggle_button
 
@@ -151,100 +147,6 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         self._scale_range = qtgui.Range(0, 1, 0.01, 0, 200)
         self._scale_win = qtgui.RangeWidget(self._scale_range, self.set_scale, "B-scan scale", "counter_slider", float, QtCore.Qt.Horizontal)
         self.top_layout.addWidget(self._scale_win)
-        self.qtgui_time_sink_x_1_0_0 = qtgui.time_sink_f(
-            num_steps, #size
-            2*num_steps*freq_step/3e8, #samp_rate
-            "Range profile(A-Scan)", #name
-            1, #number of inputs
-            None # parent
-        )
-        self.qtgui_time_sink_x_1_0_0.set_update_time(0.10)
-        self.qtgui_time_sink_x_1_0_0.set_y_axis(0, 100)
-
-        self.qtgui_time_sink_x_1_0_0.set_y_label('Amplitude', "")
-
-        self.qtgui_time_sink_x_1_0_0.enable_tags(True)
-        self.qtgui_time_sink_x_1_0_0.set_trigger_mode(qtgui.TRIG_MODE_FREE, qtgui.TRIG_SLOPE_POS, 0.0, 0, 0, "")
-        self.qtgui_time_sink_x_1_0_0.enable_autoscale(False)
-        self.qtgui_time_sink_x_1_0_0.enable_grid(True)
-        self.qtgui_time_sink_x_1_0_0.enable_axis_labels(True)
-        self.qtgui_time_sink_x_1_0_0.enable_control_panel(True)
-        self.qtgui_time_sink_x_1_0_0.enable_stem_plot(False)
-
-
-        labels = ['Signal 1', 'Signal 2', 'Signal 3', 'Signal 4', 'Signal 5',
-            'Signal 6', 'Signal 7', 'Signal 8', 'Signal 9', 'Signal 10']
-        widths = [1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1]
-        colors = ['blue', 'red', 'green', 'black', 'cyan',
-            'magenta', 'yellow', 'dark red', 'dark green', 'dark blue']
-        alphas = [1.0, 1.0, 1.0, 1.0, 1.0,
-            1.0, 1.0, 1.0, 1.0, 1.0]
-        styles = [1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1]
-        markers = [-1, -1, -1, -1, -1,
-            -1, -1, -1, -1, -1]
-
-
-        for i in range(1):
-            if len(labels[i]) == 0:
-                self.qtgui_time_sink_x_1_0_0.set_line_label(i, "Data {0}".format(i))
-            else:
-                self.qtgui_time_sink_x_1_0_0.set_line_label(i, labels[i])
-            self.qtgui_time_sink_x_1_0_0.set_line_width(i, widths[i])
-            self.qtgui_time_sink_x_1_0_0.set_line_color(i, colors[i])
-            self.qtgui_time_sink_x_1_0_0.set_line_style(i, styles[i])
-            self.qtgui_time_sink_x_1_0_0.set_line_marker(i, markers[i])
-            self.qtgui_time_sink_x_1_0_0.set_line_alpha(i, alphas[i])
-
-        self._qtgui_time_sink_x_1_0_0_win = sip.wrapinstance(self.qtgui_time_sink_x_1_0_0.qwidget(), Qt.QWidget)
-        self.top_grid_layout.addWidget(self._qtgui_time_sink_x_1_0_0_win, 0, 0, 1, 2)
-        for r in range(0, 1):
-            self.top_grid_layout.setRowStretch(r, 1)
-        for c in range(0, 2):
-            self.top_grid_layout.setColumnStretch(c, 1)
-        self.qtgui_time_raster_sink_x_0 = qtgui.time_raster_sink_f(
-            samp_rate,
-            15,
-            num_steps,
-            [1],
-            [],
-            "B-Scan",
-            1,
-            None
-        )
-
-        self.qtgui_time_raster_sink_x_0.set_update_time(0.1)
-        self.qtgui_time_raster_sink_x_0.set_intensity_range(20, 65)
-        self.qtgui_time_raster_sink_x_0.enable_grid(True)
-        self.qtgui_time_raster_sink_x_0.enable_axis_labels(True)
-        self.qtgui_time_raster_sink_x_0.set_x_label("")
-        self.qtgui_time_raster_sink_x_0.set_x_range(0.0, 15.0)
-        self.qtgui_time_raster_sink_x_0.set_y_label("")
-        self.qtgui_time_raster_sink_x_0.set_y_range(0.0, 0.0)
-
-        labels = ['', '', '', '', '',
-            '', '', '', '', '']
-        colors = [0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0]
-        alphas = [1.0, 1.0, 1.0, 1.0, 1.0,
-            1.0, 1.0, 1.0, 1.0, 1.0]
-
-        for i in range(1):
-            if len(labels[i]) == 0:
-                self.qtgui_time_raster_sink_x_0.set_line_label(i, "Data {0}".format(i))
-            else:
-                self.qtgui_time_raster_sink_x_0.set_line_label(i, labels[i])
-            self.qtgui_time_raster_sink_x_0.set_color_map(i, colors[i])
-            self.qtgui_time_raster_sink_x_0.set_line_alpha(i, alphas[i])
-
-        self._qtgui_time_raster_sink_x_0_win = sip.wrapinstance(self.qtgui_time_raster_sink_x_0.qwidget(), Qt.QWidget)
-        self.top_grid_layout.addWidget(self._qtgui_time_raster_sink_x_0_win, 0, 2, 1, 2)
-        for r in range(0, 1):
-            self.top_grid_layout.setRowStretch(r, 1)
-        for c in range(2, 4):
-            self.top_grid_layout.setColumnStretch(c, 1)
-        self.fft_vxx_0 = fft.fft_vcc(num_steps, False, window.blackmanharris(num_steps), False, 1)
         self._cut_off_range = qtgui.Range(0, chirp_bandwidth*2, 1, chirp_bandwidth*1.2, 200)
         self._cut_off_win = qtgui.RangeWidget(self._cut_off_range, self.set_cut_off, "'cut_off'", "eng", float, QtCore.Qt.Horizontal)
         self.top_grid_layout.addWidget(self._cut_off_win, 2, 1, 1, 1)
@@ -252,14 +154,8 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
             self.top_grid_layout.setRowStretch(r, 1)
         for c in range(1, 2):
             self.top_grid_layout.setColumnStretch(c, 1)
-        self.blocks_vector_to_stream_0 = blocks.vector_to_stream(gr.sizeof_gr_complex*1, num_steps)
-        self.blocks_stream_to_vector_1_0_1_1 = blocks.stream_to_vector(gr.sizeof_gr_complex*1, recv_buf_len)
-        self.blocks_stream_to_vector_1_0_1_0 = blocks.stream_to_vector(gr.sizeof_gr_complex*1, num_steps)
         self.blocks_stream_to_vector_1_0_1 = blocks.stream_to_vector(gr.sizeof_gr_complex*1, (recv_buf_len*num_steps))
-        self.blocks_stream_to_vector_1_0_0_0 = blocks.stream_to_vector(gr.sizeof_gr_complex*1, recv_buf_len)
         self.blocks_stream_to_vector_1_0_0 = blocks.stream_to_vector(gr.sizeof_gr_complex*1, (recv_buf_len*num_steps))
-        self.blocks_nlog10_ff_0_0 = blocks.nlog10_ff(10, 1, 0)
-        self.blocks_complex_to_mag_squared_0 = blocks.complex_to_mag_squared(1)
 
 
         ##################################################
@@ -267,21 +163,10 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         ##################################################
         self.msg_connect((self.scan_cont, 'pressed'), (self.sfcwRadar_sfcw_radar_cc_0, 'scan'))
         self.msg_connect((self.scan_once, 'pressed'), (self.sfcwRadar_sfcw_radar_cc_0, 'scan'))
-        self.connect((self.blocks_complex_to_mag_squared_0, 0), (self.blocks_nlog10_ff_0_0, 0))
-        self.connect((self.blocks_nlog10_ff_0_0, 0), (self.qtgui_time_raster_sink_x_0, 0))
-        self.connect((self.blocks_nlog10_ff_0_0, 0), (self.qtgui_time_sink_x_1_0_0, 0))
         self.connect((self.blocks_stream_to_vector_1_0_0, 0), (self.sfcwRadar_rawSamplesSink_0, 0))
-        self.connect((self.blocks_stream_to_vector_1_0_0_0, 0), (self.sfcwRadar_channelResponseExtractor_0, 0))
         self.connect((self.blocks_stream_to_vector_1_0_1, 0), (self.sfcwRadar_rawSamplesSink_0, 1))
-        self.connect((self.blocks_stream_to_vector_1_0_1_0, 0), (self.fft_vxx_0, 0))
-        self.connect((self.blocks_stream_to_vector_1_0_1_1, 0), (self.sfcwRadar_channelResponseExtractor_0, 1))
-        self.connect((self.blocks_vector_to_stream_0, 0), (self.blocks_complex_to_mag_squared_0, 0))
-        self.connect((self.fft_vxx_0, 0), (self.blocks_vector_to_stream_0, 0))
-        self.connect((self.sfcwRadar_channelResponseExtractor_0, 0), (self.blocks_stream_to_vector_1_0_1_0, 0))
         self.connect((self.sfcwRadar_sfcw_radar_cc_0, 0), (self.blocks_stream_to_vector_1_0_0, 0))
-        self.connect((self.sfcwRadar_sfcw_radar_cc_0, 0), (self.blocks_stream_to_vector_1_0_0_0, 0))
         self.connect((self.sfcwRadar_sfcw_radar_cc_0, 1), (self.blocks_stream_to_vector_1_0_1, 0))
-        self.connect((self.sfcwRadar_sfcw_radar_cc_0, 1), (self.blocks_stream_to_vector_1_0_1_1, 0))
 
 
     def closeEvent(self, event):
@@ -371,9 +256,6 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
 
     def set_num_steps(self, num_steps):
         self.num_steps = num_steps
-        self.fft_vxx_0.set_window(window.blackmanharris(self.num_steps))
-        self.qtgui_time_raster_sink_x_0.set_num_cols(self.num_steps)
-        self.qtgui_time_sink_x_1_0_0.set_samp_rate(2*self.num_steps*self.freq_step/3e8)
 
     def get_mf_size(self):
         return self.mf_size
@@ -398,7 +280,6 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
 
     def set_freq_step(self, freq_step):
         self.freq_step = freq_step
-        self.qtgui_time_sink_x_1_0_0.set_samp_rate(2*self.num_steps*self.freq_step/3e8)
 
     def get_file_prefix(self):
         return self.file_prefix

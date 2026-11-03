@@ -71,7 +71,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [944, 92.0]
+    coordinate: [1448, 288.0]
     rotation: 0
     state: enabled
 - name: cw_freq
@@ -94,7 +94,7 @@ blocks:
     gui_hint: 2,2,1,1
     label: ''
     type: string
-    value: /home/jorenge/bladerf_sfcw_radar/data/20261012Klasserom2/20261012_tom_slutt
+    value: /home/jorenge/bladerf_sfcw_radar/data/20261014KlasseromRiktigChirpB2GHz/20261014_ref_3.00m
   states:
     bus_sink: false
     bus_source: false
@@ -106,7 +106,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: 10e6
+    value: 2e6
   states:
     bus_sink: false
     bus_source: false
@@ -154,7 +154,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: '128'
+    value: '40'
   states:
     bus_sink: false
     bus_source: false
@@ -265,7 +265,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: 1e9
+    value: 2402e6
   states:
     bus_sink: false
     bus_source: false
@@ -291,7 +291,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1072, 92.0]
+    coordinate: [1304, 288.0]
     rotation: 0
     state: enabled
 - name: tx_gain
@@ -330,7 +330,7 @@ blocks:
     bus_structure: null
     coordinate: [1392, 784.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: blocks_nlog10_ff_0_0
   id: blocks_nlog10_ff
   parameters:
@@ -348,7 +348,7 @@ blocks:
     bus_structure: null
     coordinate: [1560, 584.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: blocks_stream_to_vector_0
   id: blocks_stream_to_vector
   parameters:
@@ -402,7 +402,7 @@ blocks:
     bus_structure: null
     coordinate: [688, 720.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: blocks_stream_to_vector_1_0_1
   id: blocks_stream_to_vector
   parameters:
@@ -438,7 +438,7 @@ blocks:
     bus_structure: null
     coordinate: [952, 624.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: blocks_stream_to_vector_1_0_1_1
   id: blocks_stream_to_vector
   parameters:
@@ -456,7 +456,7 @@ blocks:
     bus_structure: null
     coordinate: [688, 800.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: blocks_vector_to_stream_0
   id: blocks_vector_to_stream
   parameters:
@@ -474,7 +474,7 @@ blocks:
     bus_structure: null
     coordinate: [1344, 496.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: fft_vxx_0
   id: fft_vxx
   parameters:
@@ -495,7 +495,7 @@ blocks:
     bus_structure: null
     coordinate: [1184, 632.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: low_pass_filter_0
   id: low_pass_filter
   parameters:
@@ -606,7 +606,7 @@ blocks:
     bus_structure: null
     coordinate: [1672, 752.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: qtgui_time_sink_x_1
   id: qtgui_time_sink_x
   parameters:
@@ -800,7 +800,7 @@ blocks:
     bus_structure: null
     coordinate: [1688, 528.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: qtgui_vector_sink_f_0
   id: qtgui_vector_sink_f
   parameters:
@@ -929,7 +929,7 @@ blocks:
     bus_structure: null
     coordinate: [888, 752.0]
     rotation: 0
-    state: enabled
+    state: disabled
 - name: sfcwRadar_rawSamplesSink_0
   id: sfcwRadar_rawSamplesSink
   parameters:

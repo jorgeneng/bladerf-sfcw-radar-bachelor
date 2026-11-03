@@ -9,9 +9,11 @@ Samme metode som i artikkelen (script/RangingEx.ipynb):
   3. Trekk fra tom-maalingen ("sky"): H_maal - H_tom
   4. IFFT -> range-profil i dB, x-akse i meter
 
-Bruk:
-  python3 scora_ascan.py --tom data/tom --maal data/maal_2m data/maal_3m
-  python3 scora_ascan.py --tom data/tom --maal data/maal_2m --freq-step 10e6 --offset 0.5
+Bruk (lovlig 2,4 GHz-oppsett, 40 x 2 MHz):
+  python3 scora_ascan.py --tom data/tom --maal data/maal_2m data/maal_3m --freq-step 2e6
+  python3 scora_ascan.py --tom data/tom --maal data/maal_2m --freq-step 2e6 --skip-first 1 --rmin 2 --offset 0.5
+
+--freq-step er PAAKREVD: den lagres ikke i _meta.json, og feil verdi gir feil avstandsakse.
 
 Test paa forfatternes egne opptak (de brukte 5 MHz steg i disse):
   python3 scora_ascan.py --tom script/freeSpace_0 \
@@ -123,7 +125,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--tom", default=None, help="file_prefix for maaling uten maal (sky). Kan utelates: da vises bare ukalibrert plott")
     p.add_argument("--maal", nargs="+", required=True, help="file_prefix for maalinger med maal")
-    p.add_argument("--freq-step", type=float, default=10e6, help="frekvenssteg i Hz (default 10e6)")
+    p.add_argument("--freq-step", type=float, required=True,
+                   help="frekvenssteg i Hz (2e6 for lovlig 2,4 GHz-oppsett). Paakrevd: lagres ikke i _meta.json")
     p.add_argument("--offset", type=float, default=0.0,
                    help="fast avstandsforskyvning i m som trekkes fra (finn den med et maal paa kjent avstand)")
     p.add_argument("--max-sweeps", type=int, default=None, help="bruk bare de N foerste sveipene")
