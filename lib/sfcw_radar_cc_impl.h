@@ -172,6 +172,7 @@ private:
     double d_fix_comp = 2.0;    /**< SCORA_FIX_COMP, samples per puls */
     bool d_fix_reuse_qt = false; /**< SCORA_FIX_REUSE_QT */
     int d_sweep_count = 0;      /**< antall sweep siden oppstart */
+    bool d_effekt_mode = false; /**< scan-melding 3: kontinuerlig uten omstart (effektmaaling) */
 
     /**
      * SCORA-FIX: lukk og aapne bladeRF, sett opp kanaler og quick tune paa nytt

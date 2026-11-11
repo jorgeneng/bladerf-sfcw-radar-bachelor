@@ -893,6 +893,24 @@ blocks:
     coordinate: [136.0, 200]
     rotation: 270
     state: enabled
+- name: scan_effekt
+  id: variable_qtgui_msg_push_button
+  parameters:
+    comment: ''
+    gui_hint: 1,4, 1, 1
+    label: Effektmaaling
+    msgName: ''
+    relBackgroundColor: default
+    relFontColor: default
+    type: int
+    value: '3'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [24.0, 312]
+    rotation: 270
+    state: enabled
 - name: scan_once
   id: variable_qtgui_msg_push_button
   parameters:
@@ -1007,6 +1025,7 @@ connections:
 - [low_pass_filter_0, '0', qtgui_time_sink_x_1, '0']
 - [low_pass_filter_0_0, '0', qtgui_time_sink_x_1, '1']
 - [scan_cont, pressed, sfcwRadar_sfcw_radar_cc_0, scan]
+- [scan_effekt, pressed, sfcwRadar_sfcw_radar_cc_0, scan]
 - [scan_once, pressed, sfcwRadar_sfcw_radar_cc_0, scan]
 - [sfcwRadar_channelResponseExtractor_0, '0', blocks_stream_to_vector_1_0_1_0, '0']
 - [sfcwRadar_sfcw_radar_cc_0, '0', blocks_stream_to_vector_1_0_0, '0']

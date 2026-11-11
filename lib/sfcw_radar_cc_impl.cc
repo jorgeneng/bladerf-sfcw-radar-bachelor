@@ -348,9 +348,21 @@ void sfcw_radar_cc_impl::handle_scan_msg(const pmt::pmt_t& msg){
     if ((pmt::to_long(pmt::cdr(msg)) == 1)){
         d_scan = true;
         d_continuous_scan_flag = false;
+        d_effekt_mode = false; /* SCORA-FIX: tilbake til normal (med omstart) */
     }else if ((pmt::to_long(pmt::cdr(msg)) == 2)){
         d_scan = true;
         d_continuous_scan_flag = true;
+        d_effekt_mode = false; /* SCORA-FIX: tilbake til normal (med omstart) */
+    }else if ((pmt::to_long(pmt::cdr(msg)) == 3)){
+        /* SCORA-FIX: effekt-modus. Kontinuerlig sending UTEN omstart, som originalen.
+         * Kun for effektmaaling: lagrede data blir ugyldige etter 1-2 sweep. */
+        d_scan = true;
+        d_continuous_scan_flag = true;
+        d_effekt_mode = true;
+        std::cout << "##############################################################" << std::endl;
+        std::cout << "# SCORA-FIX: EFFEKT-MODUS. Kontinuerlig sending uten omstart." << std::endl;
+        std::cout << "# Lagrede data er IKKE gyldige. Kun for effektmaaling." << std::endl;
+        std::cout << "##############################################################" << std::endl;
     }
 }
 
@@ -380,7 +392,7 @@ int sfcw_radar_cc_impl::work(int noutput_items,
     if(d_scan == true){
         /* SCORA-FIX: omstart foer hvert sweep (ikke det foerste, enheten er fersk da),
          * og en kasserings-puls som tar oppstartsfeilen i stedet for steg 0 */
-        if (d_fix_reopen) {
+        if (d_fix_reopen && !d_effekt_mode) {
             if (d_sweep_count > 0 && reopen_device() != 0) {
                 std::cerr << "SCORA-FIX: omstart feilet, sweepet hoppes over. "
                           << "Trykk scan paa nytt for aa proeve igjen." << std::endl;
