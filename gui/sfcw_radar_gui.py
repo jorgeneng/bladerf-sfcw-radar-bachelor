@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0
 #
 # GNU Radio Python Flow Graph
-# Title: Not titled yet
+# Title: sfcw_FIX_1G_2G4
 # GNU Radio version: 3.10.12.0
 
 from PyQt5 import Qt
@@ -30,9 +30,9 @@ from gnuradio import eng_notation
 class sfcw_radar_gui(gr.top_block, Qt.QWidget):
 
     def __init__(self):
-        gr.top_block.__init__(self, "Not titled yet", catch_exceptions=True)
+        gr.top_block.__init__(self, "sfcw_FIX_1G_2G4", catch_exceptions=True)
         Qt.QWidget.__init__(self)
-        self.setWindowTitle("Not titled yet")
+        self.setWindowTitle("sfcw_FIX_1G_2G4")
         qtgui.util.check_set_qss()
         try:
             self.setWindowIcon(Qt.QIcon.fromTheme('gnuradio-grc'))
@@ -68,18 +68,18 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         self.chirp_bandwidth = chirp_bandwidth = 2e6
         self.tx_gain = tx_gain = 40
         self.transition_width = transition_width = chirp_bandwidth/2
-        self.start_freq = start_freq = 2402e6
+        self.start_freq = start_freq = 1.0e9
         self.scale = scale = 0
         self.samp_rate = samp_rate = 5e6
         self.rx_gain = rx_gain = 40
         self.ref_gain = ref_gain = 20
         self.pulse_amp = pulse_amp = 1
-        self.num_steps = num_steps = 40
+        self.num_steps = num_steps = 120
         self.mf_size = mf_size = recv_buf_len
         self.lp_dec = lp_dec = 1
         self.isChirp = isChirp = True
-        self.freq_step = freq_step = 2e6
-        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261014KlasseromRiktigChirpB2GHz/20261014_ref_3.00m'
+        self.freq_step = freq_step = 11.75e6
+        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261110_FIX/test'
         self.cw_freq = cw_freq = 100e3
         self.cut_off = cut_off = chirp_bandwidth*1.2
 
