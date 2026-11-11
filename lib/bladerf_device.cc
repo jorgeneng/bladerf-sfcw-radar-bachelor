@@ -7,12 +7,16 @@
  * Copyright 2025 SnT.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * SCORA-FIX (bachelor-kopi, nov 2026): TX-kompensasjon i pulse().
+ * Endringer er merket med "SCORA-FIX".
  */
 
 #include "bladerf_device.h"
 #include <iostream>
 #include <cstring>
 #include <thread>
+#include <cmath>
 
 BladerfDevice::BladerfDevice() : device(nullptr) {
     /**
@@ -401,6 +405,9 @@ int BladerfDevice::enable_channels(struct channel_config *radar_tx_config, struc
 
 int BladerfDevice::set_quick_tune(struct frequency_plan_config *frequency_plan){
     int status;
+    /* SCORA-FIX: slett gamle tabeller (set_quick_tune kalles paa nytt ved omstart) */
+    delete[] d_quick_tunes_tx;
+    delete[] d_quick_tunes_rx;
     d_quick_tunes_tx = new bladerf_quick_tune_info[frequency_plan->num_steps];
     d_quick_tunes_rx = new bladerf_quick_tune_info[frequency_plan->num_steps]; 
     bladerf_frequency freq = frequency_plan->start_freq;
@@ -491,7 +498,8 @@ void BladerfDevice::send(){
  * */
 void BladerfDevice::recv(){
     int status;
-    status = bladerf_sync_rx(device, static_cast<void *>(_16icbuf_out), _16icbuf_out_num_samples, &d_rx_meta, timeout_ms);
+    /* SCORA-FIX: d_rx_timeout_ms i stedet for timeout_ms (standard er fortsatt 2000 ms) */
+    status = bladerf_sync_rx(device, static_cast<void *>(_16icbuf_out), _16icbuf_out_num_samples, &d_rx_meta, d_rx_timeout_ms);
 
     if (status != 0){
         std::cerr << "receiving failed: " << bladerf_strerror(status) << std::endl;
@@ -532,6 +540,13 @@ int BladerfDevice::pulse(float d_ts_inc_send, float d_ts_inc_recv, int16_t *samp
     d_tx_meta.timestamp += d_ts_inc_send;
     d_rx_meta.timestamp += d_ts_inc_recv;
 
+    /* SCORA-FIX: skyv TX (komp x pulsnummer) samples senere for aa motvirke kjent TX-drift.
+     * Paavist med sfcw_timing_diag 15.10.2026: ca. 2 samples per puls ved burst_len 1024. */
+    if (d_tx_comp_per_pulse != 0.0) {
+        d_tx_meta.timestamp += (uint64_t)llround(d_tx_comp_per_pulse * (double)d_pulse_count);
+    }
+    d_pulse_count++;
+
     //Create sending and receiving threads
     std::thread sendThread(&BladerfDevice::send, this);
     std::thread recvThread(&BladerfDevice::recv, this);
@@ -542,6 +557,22 @@ int BladerfDevice::pulse(float d_ts_inc_send, float d_ts_inc_recv, int16_t *samp
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
     d_pulse_time = d_pulse_time + std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count();
     return 0;
+}
+
+/* SCORA-FIX */
+void BladerfDevice::set_tx_compensation(double comp_per_pulse){
+    d_tx_comp_per_pulse = comp_per_pulse;
+    d_pulse_count = 0;
+}
+
+/* SCORA-FIX */
+void BladerfDevice::set_rx_timeout(unsigned int ms){
+    d_rx_timeout_ms = ms;
+}
+
+/* SCORA-FIX */
+bool BladerfDevice::has_quick_tune(int num_steps){
+    return d_quick_tunes_tx != nullptr && d_quick_tunes_rx != nullptr && d_num_steps == num_steps;
 }
 
 struct bladerf* BladerfDevice::get_device_handler(){

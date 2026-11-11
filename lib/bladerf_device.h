@@ -7,6 +7,11 @@
  * Copyright 2025 SnT.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * SCORA-FIX (bachelor-kopi, nov 2026):
+ *   TX-kompensasjon: hver puls planlegges (komp x pulsnummer) samples senere,
+ *   slik at den kjente TX-driften (ca. 2 samples per puls ved burst_len 1024)
+ *   ikke hoper seg opp. Endringer er merket med "SCORA-FIX".
  */
 
 #ifndef BLADERF_DEVICE_H
@@ -170,6 +175,23 @@ public:
     int pulse(float d_ts_inc_send, float d_ts_inc_recv, int16_t *samples_to_send, unsigned int num_samples_to_send, int16_t *rec_buf, unsigned int num_samples_to_recv);
 
     /**
+     * SCORA-FIX: sett TX-kompensasjon i samples per puls (0 = av).
+     * Puls nr. n sendes (comp_per_pulse x n) samples senere enn originalen.
+     * Pulstelleren starter paa 0 naar enheten opprettes (oppstart av flowgraphen).
+     * */
+    void set_tx_compensation(double comp_per_pulse);
+
+    /**
+     * SCORA-FIX: sett timeout for mottak (standard 2000 ms). Brukes kortere for kasserings-pulsen.
+     * */
+    void set_rx_timeout(unsigned int ms);
+
+    /**
+     * SCORA-FIX: true hvis quick tune-tabellene finnes for dette antallet steg
+     * */
+    bool has_quick_tune(int num_steps);
+
+    /**
      * Getters
      * @return the pointer to the device handler 
      * */
@@ -220,7 +242,14 @@ protected:
 
     int16_t *_16icbuf_out = nullptr;              /**< raw samples from bladeRF */
     unsigned int _16icbuf_out_num_samples;          /**< number of samples to receive*/
-    
+
+    /**
+     * SCORA-FIX: TX-kompensasjon
+     * */
+    double d_tx_comp_per_pulse = 0.0;   /**< samples per puls, 0 = av */
+    uint64_t d_pulse_count = 0;         /**< antall pulser siden oppstart */
+    unsigned int d_rx_timeout_ms = 2000; /**< SCORA-FIX: timeout for mottak */
+
     /**
      * Setup given channel
      * @param c     Configurations of the specified channel

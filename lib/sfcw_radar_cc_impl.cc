@@ -7,16 +7,50 @@
  * Copyright 2025 SnT.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * SCORA-FIX (bachelor-kopi, nov 2026):
+ *   1. Omstart av bladeRF foer hvert sweep (lukk, aapne, sett opp kanaler og quick tune
+ *      paa nytt), pluss en kasserings-puls. Hvert sweep starter dermed som sweep 0.
+ *      Styres med SCORA_FIX_REOPEN: ikke satt -> PAA, SCORA_FIX_REOPEN=0 -> AV.
+ *   2. TX-kompensasjon innenfor sweepet. Styres med SCORA_FIX_COMP (samples per puls):
+ *      ikke satt -> 2, SCORA_FIX_COMP=0 -> av, annet tall -> det tallet.
+ * Endringer er merket med "SCORA-FIX".
  */
 
 #include "sfcw_radar_cc_impl.h"
 #include <gnuradio/io_signature.h>
 #include <volk/volk.h>
 #include <gnuradio/math.h>
+#include <cstdlib>
+#include <cstring>
 #include "bladerf_device.h"
 
 namespace gr {
 namespace sfcwRadar {
+
+/* SCORA-FIX: kompensasjon i samples per puls, standard 2.0 */
+static double scora_fix_comp(){
+    const char *v = std::getenv("SCORA_FIX_COMP");
+    if (v == nullptr || v[0] == '\0') {
+        return 2.0;
+    }
+    return std::atof(v);
+}
+
+/* SCORA-FIX: gjenbruk av frekvenslista ved omstart er AV som standard, SCORA_FIX_REUSE_QT=1 slaar den paa */
+static bool scora_fix_reuse_qt(){
+    const char *v = std::getenv("SCORA_FIX_REUSE_QT");
+    return v != nullptr && std::strcmp(v, "1") == 0;
+}
+
+/* SCORA-FIX: omstart per sweep er paa som standard, SCORA_FIX_REOPEN=0 slaar den av */
+static bool scora_fix_reopen(){
+    const char *v = std::getenv("SCORA_FIX_REOPEN");
+    if (v == nullptr || v[0] == '\0') {
+        return true;
+    }
+    return std::strcmp(v, "0") != 0;
+}
 
 using output_type = gr_complex;
 sfcw_radar_cc::sptr sfcw_radar_cc::make(bladerf_frequency start_freq,
@@ -109,6 +143,17 @@ sfcw_radar_cc_impl::sfcw_radar_cc_impl(bladerf_frequency start_freq,
     d_isChirp = isChirp;
     d_chirp_bandwidth = chirp_bandwidth;
 
+    d_fix_comp = scora_fix_comp();     /* SCORA-FIX */
+    d_fix_reopen = scora_fix_reopen(); /* SCORA-FIX */
+    d_fix_reuse_qt = scora_fix_reuse_qt(); /* SCORA-FIX */
+    std::cout << "##############################################################" << std::endl;
+    std::cout << "# SCORA-FIX AKTIV: omstart foer hvert sweep: "
+              << (d_fix_reopen ? "PAA" : "AV (SCORA_FIX_REOPEN=0)") << std::endl;
+    std::cout << "# SCORA-FIX AKTIV: gjenbruk frekvensliste ved omstart: "
+              << (d_fix_reuse_qt ? "PAA (SCORA_FIX_REUSE_QT=1)" : "AV") << std::endl;
+    std::cout << "# SCORA-FIX AKTIV: TX-kompensasjon " << d_fix_comp
+              << " samples per puls" << (d_fix_comp == 0.0 ? " (AV)" : "") << std::endl;
+    std::cout << "##############################################################" << std::endl;
     std::cout << "**************************Summary of Radar parameters*************************" << std::endl;
     std::cout << "Start frequency: " << start_freq << std::endl;
     std::cout << "Bandiwdth between two consecutive frequency step: " << step_size << std::endl;
@@ -143,6 +188,7 @@ sfcw_radar_cc_impl::sfcw_radar_cc_impl(bladerf_frequency start_freq,
     d_continuous_scan_flag = false;
 
     bladeRF = new BladerfDevice();
+    bladeRF->set_tx_compensation(d_fix_comp); /* SCORA-FIX */
 
     if(bladeRF->openDevice()){
         int status = 0;
@@ -198,6 +244,15 @@ sfcw_radar_cc_impl::sfcw_radar_cc_impl(bladerf_frequency start_freq,
             bladeRF->closeDevice();
             return;
         }
+        /* SCORA-FIX: lagre oppsettet, slik at reopen_device() kan gjenta det */
+        d_cfg_radar_tx = radar_tx_config;
+        d_cfg_ref_tx = ref_tx_config;
+        d_cfg_radar_rx = radar_rx_config;
+        d_cfg_ref_rx = ref_rx_config;
+        d_cfg_buf = buf_config;
+        d_cfg_plan = frequency_plan;
+        d_cfg_biastee = enable_biastee;
+        d_cfg_valid = true;
         std::cout << "Device initialisation completed" << std::endl;
     }else{
         std::cerr << "Failed to open device" << std::endl;
@@ -323,6 +378,19 @@ int sfcw_radar_cc_impl::work(int noutput_items,
     gr_complex **out = reinterpret_cast<gr_complex **>(&output_items[0]);
 
     if(d_scan == true){
+        /* SCORA-FIX: omstart foer hvert sweep (ikke det foerste, enheten er fersk da),
+         * og en kasserings-puls som tar oppstartsfeilen i stedet for steg 0 */
+        if (d_fix_reopen) {
+            if (d_sweep_count > 0 && reopen_device() != 0) {
+                std::cerr << "SCORA-FIX: omstart feilet, sweepet hoppes over. "
+                          << "Trykk scan paa nytt for aa proeve igjen." << std::endl;
+                d_scan = false;
+                d_continuous_scan_flag = false;
+                return 0;
+            }
+            warmup_pulse();
+        }
+        d_sweep_count++;
         std::cout << "scanning..." << std::endl;
         begin = std::chrono::steady_clock::now();
         //add a new scan tag
@@ -385,22 +453,100 @@ int sfcw_radar_cc_impl::work(int noutput_items,
     return d_num_steps*d_recv_len;
 }
 
+/* SCORA-FIX: lukk og aapne bladeRF, og sett opp alt paa nytt med lagret oppsett */
+int sfcw_radar_cc_impl::reopen_device(){
+    if (!d_cfg_valid) {
+        std::cerr << "SCORA-FIX: ingen lagret oppsett, kan ikke starte paa nytt" << std::endl;
+        return -1;
+    }
+    using clk = std::chrono::steady_clock;
+    auto ms = [](clk::time_point a, clk::time_point b) {
+        return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count();
+    };
+    clk::time_point t0 = clk::now();
+    std::cout << "SCORA-FIX: starter bladeRF paa nytt foer sweep " << d_sweep_count << "..." << std::endl;
+
+    bladeRF->closeDevice();
+    clk::time_point t_close = clk::now();
+    if (!bladeRF->openDevice()) {
+        bladeRF->closeDevice();
+        return -1;
+    }
+    clk::time_point t_open = clk::now();
+
+    /* kopier, siden enable_channels/set_quick_tune tar ikke-const pekere */
+    struct channel_config radar_tx = d_cfg_radar_tx;
+    struct channel_config ref_tx = d_cfg_ref_tx;
+    struct channel_config radar_rx = d_cfg_radar_rx;
+    struct channel_config ref_rx = d_cfg_ref_rx;
+    struct usb_buffer_config buf = d_cfg_buf;
+    struct frequency_plan_config plan = d_cfg_plan;
+
+    int status;
+    if (NUM_TX_CHANNELS == 1) {
+        status = bladeRF->enable_channels(&radar_tx, &radar_rx, nullptr, &ref_rx, &buf, d_cfg_biastee);
+    } else {
+        status = bladeRF->enable_channels(&radar_tx, &radar_rx, &ref_tx, &ref_rx, &buf, d_cfg_biastee);
+    }
+    if (status != 0) {
+        std::cerr << "SCORA-FIX: enable_channels feilet ved omstart" << std::endl;
+        return status;
+    }
+    clk::time_point t_chan = clk::now();
+
+    /* SCORA_FIX_REUSE_QT=1: behold frekvenslista fra forrige gang i stedet for aa regne den ut paa nytt */
+    bool reused_qt = d_fix_reuse_qt && bladeRF->has_quick_tune(d_cfg_plan.num_steps);
+    if (!reused_qt) {
+        status = bladeRF->set_quick_tune(&plan);
+        if (status != 0) {
+            std::cerr << "SCORA-FIX: set_quick_tune feilet ved omstart" << std::endl;
+            return status;
+        }
+    }
+    clk::time_point t_qt = clk::now();
+    bladeRF->set_tx_compensation(d_fix_comp); /* nullstiller ogsaa pulstelleren */
+
+    std::cout << "SCORA-FIX: omstart ferdig (" << ms(t0, t_qt) << " ms: lukk " << ms(t0, t_close)
+              << ", aapne " << ms(t_close, t_open) << ", kanaler " << ms(t_open, t_chan)
+              << ", frekvensliste " << ms(t_chan, t_qt) << (reused_qt ? " (gjenbrukt)" : "")
+              << ")" << std::endl;
+    return 0;
+}
+
+/* SCORA-FIX: en puls som ikke lagres. Tar oppstartsfeilen (Transfer timed out) */
+void sfcw_radar_cc_impl::warmup_pulse(){
+    std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+    bladeRF->tune_tx(0);
+    bladeRF->tune_rx(0);
+    /* Full timeout (2000 ms) med vilje: kasserings-pulsen maa vente ut oppstartsfeilen,
+     * ellers treffer feilen steg 0 i sweepet (testet 11.11.2026 med 300 ms). */
+    bladeRF->pulse(d_ts_inc, d_ts_inc, _16icbuf_in, d_burst_len*NUM_TX_CHANNELS, _16icbuf_out, d_recv_len*NUM_RX_CHANNELS);
+    std::chrono::steady_clock::time_point t1 = std::chrono::steady_clock::now();
+    std::cout << "SCORA-FIX: kasserings-puls ("
+              << std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count()
+              << " ms)" << std::endl;
+}
+
 int sfcw_radar_cc_impl::set_radar_tx_gain(bladerf_gain gain){
+    d_cfg_radar_tx.gain = gain; /* SCORA-FIX: husk ny gain til neste omstart */
     int status = bladeRF->set_gain(gain, RADAR_TX);
     return status;
 }
 
 int sfcw_radar_cc_impl::set_ref_tx_gain(bladerf_gain gain){
+    d_cfg_ref_tx.gain = gain; /* SCORA-FIX */
     int status = bladeRF->set_gain(gain, REF_TX);
     return status;
 }
 
 int sfcw_radar_cc_impl::set_radar_rx_gain(bladerf_gain gain){
+    d_cfg_radar_rx.gain = gain; /* SCORA-FIX */
     int status = bladeRF->set_gain(gain, RADAR_RX);
     return status;
 }
 
 int sfcw_radar_cc_impl::set_ref_rx_gain(bladerf_gain gain){
+    d_cfg_ref_rx.gain = gain; /* SCORA-FIX */
     int status = bladeRF->set_gain(gain, REF_RX);
     return status;
 }

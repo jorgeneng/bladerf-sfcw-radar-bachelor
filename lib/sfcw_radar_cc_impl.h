@@ -157,6 +157,33 @@ private:
      * */
     void fill_tx_buffer();
 
+    /**
+     * SCORA-FIX: lagret oppsett og tilstand for omstart foer hvert sweep
+     * */
+    struct channel_config d_cfg_radar_tx;
+    struct channel_config d_cfg_ref_tx;
+    struct channel_config d_cfg_radar_rx;
+    struct channel_config d_cfg_ref_rx;
+    struct usb_buffer_config d_cfg_buf;
+    struct frequency_plan_config d_cfg_plan;
+    bool d_cfg_biastee = false;
+    bool d_cfg_valid = false;
+    bool d_fix_reopen = true;   /**< SCORA_FIX_REOPEN */
+    double d_fix_comp = 2.0;    /**< SCORA_FIX_COMP, samples per puls */
+    bool d_fix_reuse_qt = false; /**< SCORA_FIX_REUSE_QT */
+    int d_sweep_count = 0;      /**< antall sweep siden oppstart */
+
+    /**
+     * SCORA-FIX: lukk og aapne bladeRF, sett opp kanaler og quick tune paa nytt
+     * @return 0 if success
+     * */
+    int reopen_device();
+
+    /**
+     * SCORA-FIX: send og motta en puls som ikke lagres (tar oppstartsfeilen)
+     * */
+    void warmup_pulse();
+
 public:
     /**
      * Class Constructor.
