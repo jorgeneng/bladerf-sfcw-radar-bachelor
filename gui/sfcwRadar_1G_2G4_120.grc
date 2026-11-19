@@ -90,11 +90,11 @@ blocks:
   id: variable_qtgui_entry
   parameters:
     comment: ''
-    entry_signal: editingFinished
+    entry_signal: returnPressed
     gui_hint: 2,2,1,1
     label: ''
     type: string
-    value: /home/jorenge/bladerf_sfcw_radar/data/maaling_effekt/persontest
+    value: /home/jorenge/bladerf_sfcw_radar/data/20261117_test_fjellhall/Maaleserienr7/tomstart
   states:
     bus_sink: false
     bus_source: false

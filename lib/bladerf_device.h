@@ -12,6 +12,9 @@
  *   TX-kompensasjon: hver puls planlegges (komp x pulsnummer) samples senere,
  *   slik at den kjente TX-driften (ca. 2 samples per puls ved burst_len 1024)
  *   ikke hoper seg opp. Endringer er merket med "SCORA-FIX".
+ * SCORA-FIX (19.11.2026): ryddig lukking (kanaler av foer close) og mulighet for
+ *   aa skru paa strommene til slutt (set_defer_enable / start_streams).
+ *   RX-strommen kan settes opp etter at RX-kanalene er paa (set_rx_sync_last).
  */
 
 #ifndef BLADERF_DEVICE_H
@@ -192,6 +195,36 @@ public:
     bool has_quick_tune(int num_steps);
 
     /**
+     * SCORA-FIX (19.11.2026): utsett paaskruing av TX/RX-strommene.
+     * Naar dette er satt, setter enable_channels() opp kanalene men skrur dem IKKE paa.
+     * Da maa start_streams() kalles etterpaa (etter set_quick_tune), rett foer foerste puls.
+     * */
+    void set_defer_enable(bool defer);
+
+    /**
+     * SCORA-FIX: skru paa RX- og TX-kanalene som enable_channels() satte opp
+     * @return 0 if success
+     * */
+    int start_streams();
+
+    /**
+     * SCORA-FIX: skru av alle kanaler som er paa (TX foerst, saa RX). Feil ignoreres.
+     * */
+    void stop_streams();
+
+    /**
+     * SCORA-FIX: true hvis enheten er aapen
+     * */
+    bool is_open();
+
+    /**
+     * SCORA-FIX (19.11.2026): sett opp RX-strommen (bladerf_sync_config) foerst
+     * etter at begge RX-kanalene er skrudd paa. Hindrer at libbladeRF stopper/starter
+     * en RX-strom med USB-overfoeringer underveis naar REF_RX skrus paa.
+     * */
+    void set_rx_sync_last(bool last);
+
+    /**
      * Getters
      * @return the pointer to the device handler 
      * */
@@ -249,6 +282,35 @@ protected:
     double d_tx_comp_per_pulse = 0.0;   /**< samples per puls, 0 = av */
     uint64_t d_pulse_count = 0;         /**< antall pulser siden oppstart */
     unsigned int d_rx_timeout_ms = 2000; /**< SCORA-FIX: timeout for mottak */
+
+    /**
+     * SCORA-FIX (19.11.2026): hvilke kanaler som er satt opp, og hvilke som er paa
+     * */
+    bool d_defer_enable = false;
+    bladerf_channel d_ch_radar_rx = BLADERF_CHANNEL_RX(0);
+    bladerf_channel d_ch_ref_rx = BLADERF_CHANNEL_RX(1);
+    bladerf_channel d_ch_radar_tx = BLADERF_CHANNEL_TX(0);
+    bladerf_channel d_ch_ref_tx = BLADERF_CHANNEL_TX(1);
+    bool d_has_ref_rx = false;
+    bool d_has_ref_tx = false;
+    bool d_on_radar_rx = false;
+    bool d_on_ref_rx = false;
+    bool d_on_radar_tx = false;
+    bool d_on_ref_tx = false;
+
+    /**
+     * SCORA-FIX (19.11.2026): RX-strommen settes opp etter at RX-kanalene er paa
+     * */
+    bool d_rx_sync_last = false;
+    bool d_rx_sync_pending = false;
+    bladerf_channel_layout d_rx_layout = BLADERF_RX_X2;
+    struct usb_buffer_config d_rx_buf = {8, 2048, 4};
+
+    /**
+     * SCORA-FIX: kjoer bladerf_sync_config for RX med lagret oppsett
+     * @return 0 if success
+     * */
+    int config_rx_sync();
 
     /**
      * Setup given channel

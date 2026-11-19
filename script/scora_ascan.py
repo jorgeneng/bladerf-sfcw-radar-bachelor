@@ -13,6 +13,10 @@ Bruk (lovlig 2,4 GHz-oppsett, 40 x 2 MHz):
   python3 scora_ascan.py --tom data/tom --maal data/maal_2m data/maal_3m --freq-step 2e6
   python3 scora_ascan.py --tom data/tom --maal data/maal_2m --freq-step 2e6 --skip-first 1 --rmin 2 --offset 0.5
 
+Med driftkurve og margin (tom-maaling tatt til slutt i feltprosedyren):
+  python3 scora_ascan.py --tom data/tomstart --tom-slutt data/tomslutt \
+      --maal data/ref_4m85 data/person_4m85 --freq-step 5e6 --rmin 3
+
 --freq-step er PAAKREVD: den lagres ikke i _meta.json, og feil verdi gir feil avstandsakse.
 
 Test paa forfatternes egne opptak (de brukte 5 MHz steg i disse):
@@ -112,7 +116,30 @@ def mean_response(prefix, meta, max_sweeps=None, skip_first=0, min_quality=0.9):
               f"nivaa {20*np.log10(lvl/best+1e-12):6.1f} dB  ->  {'OK' if good else 'FORKASTET'}")
     if not kept:
         raise RuntimeError(f"Ingen gode sveip i {prefix} (referansen mangler i alle)")
-    return np.mean(kept, axis=0), len(kept)
+    return np.mean(kept, axis=0), len(kept), kept
+
+
+def peak_in_mask(a, mask):
+    """Indeks til sterkeste topp innenfor mask."""
+    return int(np.argmax(np.where(mask, a, -np.inf)))
+
+
+def sweep_spread(kept, H_tom, mask, rng):
+    """Finn toppen i hvert enkelt sveip (kalibrert med midlet tom-maaling hvis gitt).
+    Returnerer (avstander, nivaaer) som arrays."""
+    r, lvl = [], []
+    for H_i in kept:
+        a_i = to_ascan_db(H_i - H_tom) if H_tom is not None else to_ascan_db(H_i)
+        k = peak_in_mask(a_i, mask)
+        r.append(rng[k])
+        lvl.append(a_i[k])
+    return np.array(r), np.array(lvl)
+
+
+def fmt_spread(x, unit, dec):
+    if len(x) < 2:
+        return f"{x[0]:.{dec}f} {unit} (bare 1 sveip, ingen spredning)"
+    return f"{np.mean(x):.{dec}f} +- {np.std(x, ddof=1):.{dec}f} {unit}"
 
 
 def to_ascan_db(H):
@@ -121,14 +148,73 @@ def to_ascan_db(H):
     return 20 * np.log10(np.abs(a) + 1e-12)
 
 
+HOVER_CODE = '''
+# Musepeker-avlesning (krever: pip install --user --break-system-packages mplcursors)
+try:
+    import mplcursors
+    cur = mplcursors.cursor([l for ax in fig.axes for l in ax.lines], hover=True)
+
+    @cur.connect("add")
+    def _(sel):
+        x, y = sel.target
+        sel.annotation.set_text(f"{sel.artist.get_label()}\\n{x:.2f} m\\n{y:.1f} dB")
+except ImportError:
+    pass
+'''
+
+
+def write_plot_script(fig, path):
+    """Skriv et selvstendig .py-skript med dataene innebygd som tegner figuren paa nytt."""
+    def lst(a):
+        return "[" + ", ".join(f"{v:.4g}" for v in a) + "]"
+
+    w, h = fig.get_size_inches()
+    out = ["#!/usr/bin/env python3",
+           f'"""Figur lagret av scora_ascan.py. Kjoer: python3 {os.path.basename(path)}"""',
+           "import matplotlib.pyplot as plt", "",
+           f"fig, axes = plt.subplots({len(fig.axes)}, 1, figsize=({w:.1f}, {h:.1f}), sharex=True)",
+           "axes = list(axes) if hasattr(axes, '__len__') else [axes]", ""]
+    for i, ax in enumerate(fig.axes):
+        out.append(f"ax = axes[{i}]")
+        for ln in ax.lines:
+            x, y = ln.get_xdata(), ln.get_ydata()
+            out.append(f"ax.plot({lst(x)},\n        {lst(y)},\n"
+                       f"        label={ln.get_label()!r}, color={ln.get_color()!r}, "
+                       f"linestyle={ln.get_linestyle()!r}, linewidth={ln.get_linewidth():g})")
+        for t in ax.texts:
+            if hasattr(t, "xy"):
+                out.append(f"ax.annotate({t.get_text()!r}, {tuple(float(v) for v in t.xy)}, "
+                           f"textcoords='offset points', xytext=(5, 5), color={t.get_color()!r})")
+        out.append(f"ax.set_title({ax.get_title()!r})")
+        out.append(f"ax.set_ylabel({ax.get_ylabel()!r})")
+        if ax.get_xlabel():
+            out.append(f"ax.set_xlabel({ax.get_xlabel()!r})")
+        out.append(f"ax.set_xlim{tuple(float(v) for v in ax.get_xlim())}")
+        out.append("ax.grid(True, linestyle=':')")
+        out.append("ax.legend(fontsize=8)")
+        out.append("ax.tick_params(labelbottom=True)")
+        out.append("")
+    out.append("fig.tight_layout()")
+    out.append(HOVER_CODE)
+    out.append("plt.show()")
+    with open(path, "w") as f:
+        f.write("\n".join(out) + "\n")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--tom", default=None, help="file_prefix for maaling uten maal (sky). Kan utelates: da vises bare ukalibrert plott")
     p.add_argument("--maal", nargs="+", required=True, help="file_prefix for maalinger med maal")
+    p.add_argument("--tom-slutt", default=None,
+                   help="file_prefix for tom-maaling tatt til slutt. Gir driftkurve (tom slutt - tom start) "
+                        "og margin (maal over drift) i dB. Krever --tom")
     p.add_argument("--freq-step", type=float, required=True,
                    help="frekvenssteg i Hz (2e6 for lovlig 2,4 GHz-oppsett). Paakrevd: lagres ikke i _meta.json")
     p.add_argument("--offset", type=float, default=0.0,
                    help="fast avstandsforskyvning i m som trekkes fra (finn den med et maal paa kjent avstand)")
+    p.add_argument("--margin-vindu", type=float, default=0.5,
+                   help="halv bredde (m) paa vinduet rundt maaltoppen der sterkeste drift finnes "
+                        "for margin-tallet (standard 0.5 = +-0.5 m)")
     p.add_argument("--max-sweeps", type=int, default=None, help="bruk bare de N foerste sveipene")
     p.add_argument("--skip-first", type=int, default=0,
                    help="hopp over de N foerste sveipene (f.eks. 1: foerste sveip har ofte timeout)")
@@ -152,17 +238,31 @@ def main():
     else:
         fig, ax1 = plt.subplots(1, 1, figsize=(9, 4.5))
         ax2 = None
+    if args.tom_slutt and not args.tom:
+        p.error("--tom-slutt krever --tom")
+
     H_tom = None
+    a_drift = None
     if args.tom:
-        H_tom, n_tom = mean_response(args.tom, meta, args.max_sweeps, args.skip_first, args.min_quality)
+        H_tom, n_tom, _ = mean_response(args.tom, meta, args.max_sweeps, args.skip_first, args.min_quality)
         a_tom = to_ascan_db(H_tom)
         print(f"Tom-maaling: {n_tom} sveip. Sterkeste topp uten kalibrering paa {rng[np.argmax(a_tom)]:.2f} m")
         ax1.plot(rng, a_tom, color="0.5", label=f"Tomt rom ({n_tom} sveip)")
     else:
         print("Ingen --tom oppgitt: viser bare ukalibrert profil (lekkasje og rommet er med).")
 
+    if args.tom_slutt:
+        H_ts, n_ts, _ = mean_response(args.tom_slutt, meta, args.max_sweeps, args.skip_first, args.min_quality)
+        a_drift = to_ascan_db(H_ts - H_tom)
+        k_d = peak_in_mask(a_drift, mask)
+        drift_max = a_drift[k_d]
+        print(f"Drift (tom slutt - tom start, {n_ts} sveip): sterkeste drift i soekeomraadet "
+              f"{drift_max:.1f} dB paa {rng[k_d]:.2f} m")
+        ax2.plot(rng, a_drift, color="0.6", linestyle="--", linewidth=1,
+                 label="Drift (tom slutt - tom start)")
+
     for prefix in args.maal:
-        H, n_sw = mean_response(prefix, meta, args.max_sweeps, args.skip_first, args.min_quality)
+        H, n_sw, kept = mean_response(prefix, meta, args.max_sweeps, args.skip_first, args.min_quality)
         a_raw = to_ascan_db(H)
         name = os.path.basename(prefix)
         ax1.plot(rng, a_raw, label=f"{name} ({n_sw} sveip)")
@@ -172,10 +272,28 @@ def main():
             line, = ax2.plot(rng, a_show, label=name)
         else:
             line = ax1.lines[-1]
-        k = np.argmax(np.where(mask, a_show, -np.inf))
+        k = peak_in_mask(a_show, mask)
         snr = a_show[k] - np.median(a_show)
         print(f"{name}: sterkeste topp paa {rng[k]:.2f} m, {a_show[k]:.1f} dB, ~{snr:.1f} dB over median")
-        ax.annotate(f"{rng[k]:.2f} m", (rng[k], a_show[k]), textcoords="offset points",
+
+        # Spredning: topp i hvert enkelt sveip
+        r_sw, l_sw = sweep_spread(kept, H_tom, mask, rng)
+        print(f"  Per sveip ({len(kept)} stk): avstand {fmt_spread(r_sw, 'm', 2)}, "
+              f"nivaa {fmt_spread(l_sw, 'dB', 1)}")
+
+        # Margin over drift
+        etikett = f"{rng[k]:.2f} m"
+        if a_drift is not None:
+            hw = int(round(args.margin_vindu / dR))
+            lo, hi = max(0, k - hw), min(n, k + hw + 1)
+            drift_vindu = np.max(a_drift[lo:hi])
+            margin_vindu = a_show[k] - drift_vindu
+            print(f"  Margin over drift: {margin_vindu:.1f} dB over sterkeste drift innen "
+                  f"+-{args.margin_vindu:g} m  <- bruk dette tallet")
+            print(f"    (til sammenligning: margin {a_show[k] - a_drift[k]:.1f} dB mot driften paa samme avstand som maalet "
+                  f"(for optimistisk), margin {a_show[k] - drift_max:.1f} dB mot sterkeste drift fra rmin og ut (for streng))")
+            etikett += f", margin {margin_vindu:.1f} dB"
+        ax.annotate(etikett, (rng[k], a_show[k]), textcoords="offset points",
                     xytext=(5, 5), color=line.get_color())
 
     ax1.set_title("Uten kalibrering")
@@ -192,6 +310,23 @@ def main():
     fig.tight_layout()
     fig.savefig(args.ut, dpi=150)
     print(f"Plott lagret som {args.ut}")
+
+    # Lagre figuren som et eget .py-skript (kjoer det for aa aapne grafen igjen)
+    py_fil = os.path.splitext(args.ut)[0] + ".py"
+    write_plot_script(fig, py_fil)
+    print(f"Interaktiv figur lagret som {py_fil}  (aapne med: python3 {py_fil})")
+
+    # Musepeker-avlesning (krever: pip install mplcursors)
+    try:
+        import mplcursors
+        cur = mplcursors.cursor([l for ax in fig.axes for l in ax.lines], hover=True)
+
+        @cur.connect("add")
+        def _(sel):
+            x, y = sel.target
+            sel.annotation.set_text(f"{sel.artist.get_label()}\n{x:.2f} m\n{y:.1f} dB")
+    except ImportError:
+        print("Tips: 'pip install mplcursors' gir verdier naar du holder musa over kurvene.")
     plt.show()
 
 

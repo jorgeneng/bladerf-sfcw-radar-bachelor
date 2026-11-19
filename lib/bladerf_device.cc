@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * SCORA-FIX (bachelor-kopi, nov 2026): TX-kompensasjon i pulse().
+ * SCORA-FIX (19.11.2026): ryddig lukking og utsatt paaskruing av strommene.
+ *   RX-strommen settes opp etter at begge RX-kanalene er paa (set_rx_sync_last).
  * Endringer er merket med "SCORA-FIX".
  */
 
@@ -16,6 +18,7 @@
 #include <iostream>
 #include <cstring>
 #include <thread>
+#include <chrono>
 #include <cmath>
 
 BladerfDevice::BladerfDevice() : device(nullptr) {
@@ -109,10 +112,101 @@ bool BladerfDevice::openDevice() {
 
 void BladerfDevice::closeDevice() {
     if (device != nullptr) {
+        /* SCORA-FIX: skru av strommene og la USB roe seg foer close,
+         * slik at det ikke ligger overfoeringer igjen i kortet ved neste aapning */
+        bool was_streaming = d_on_radar_rx || d_on_ref_rx || d_on_radar_tx || d_on_ref_tx;
+        stop_streams();
+        if (was_streaming) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
         bladerf_close(device);
         std::cout << "BladeRF device closed." << std::endl;
         device = nullptr;
     }
+    /* SCORA-FIX: ingen kanaler er paa etter close */
+    d_on_radar_rx = d_on_ref_rx = d_on_radar_tx = d_on_ref_tx = false;
+    d_rx_sync_pending = false;
+}
+
+/* SCORA-FIX */
+void BladerfDevice::stop_streams() {
+    if (device == nullptr) {
+        return;
+    }
+    /* TX foerst, saa RX. Bare kanaler som faktisk er paa. */
+    if (d_on_ref_tx) {
+        if (bladerf_enable_module(device, d_ch_ref_tx, false) != 0) {
+            std::cerr << "SCORA-FIX: klarte ikke skru av REF_TX (fortsetter)" << std::endl;
+        }
+        d_on_ref_tx = false;
+    }
+    if (d_on_radar_tx) {
+        if (bladerf_enable_module(device, d_ch_radar_tx, false) != 0) {
+            std::cerr << "SCORA-FIX: klarte ikke skru av RADAR_TX (fortsetter)" << std::endl;
+        }
+        d_on_radar_tx = false;
+    }
+    if (d_on_ref_rx) {
+        if (bladerf_enable_module(device, d_ch_ref_rx, false) != 0) {
+            std::cerr << "SCORA-FIX: klarte ikke skru av REF_RX (fortsetter)" << std::endl;
+        }
+        d_on_ref_rx = false;
+    }
+    if (d_on_radar_rx) {
+        if (bladerf_enable_module(device, d_ch_radar_rx, false) != 0) {
+            std::cerr << "SCORA-FIX: klarte ikke skru av RADAR_RX (fortsetter)" << std::endl;
+        }
+        d_on_radar_rx = false;
+    }
+}
+
+/* SCORA-FIX: samme rekkefoelge som originalen: RADAR_RX, REF_RX, RADAR_TX, REF_TX */
+int BladerfDevice::start_streams() {
+    if (device == nullptr) {
+        std::cerr << "start_streams: Device is not available, open device first" << std::endl;
+        return -1;
+    }
+    int status;
+    if (!d_on_radar_rx) {
+        status = bladerf_enable_module(device, d_ch_radar_rx, true);
+        if (status != 0) { std::cerr << "RADAR_RX enable failed" << std::endl; return status; }
+        d_on_radar_rx = true;
+        std::cout << "RADAR_RX enalbed" << std::endl;
+    }
+    if (d_has_ref_rx && !d_on_ref_rx) {
+        status = bladerf_enable_module(device, d_ch_ref_rx, true);
+        if (status != 0) { std::cerr << "REF_RX enable failed" << std::endl; return status; }
+        d_on_ref_rx = true;
+        std::cout << "REF_RX enalbed" << std::endl;
+    }
+    /* SCORA-FIX: RX-strommen settes opp foerst naa, naar begge RX-kanalene er paa */
+    if (d_rx_sync_pending) {
+        status = config_rx_sync();
+        if (status != 0) { return status; }
+    }
+    if (!d_on_radar_tx) {
+        status = bladerf_enable_module(device, d_ch_radar_tx, true);
+        if (status != 0) { std::cerr << "RADAR_TX enable failed" << std::endl; return status; }
+        d_on_radar_tx = true;
+        std::cout << "RADAR_TX enalbed" << std::endl;
+    }
+    if (d_has_ref_tx && !d_on_ref_tx) {
+        status = bladerf_enable_module(device, d_ch_ref_tx, true);
+        if (status != 0) { std::cerr << "REF_TX enable failed" << std::endl; return status; }
+        d_on_ref_tx = true;
+        std::cout << "REF_TX enalbed" << std::endl;
+    }
+    return 0;
+}
+
+/* SCORA-FIX */
+void BladerfDevice::set_defer_enable(bool defer) {
+    d_defer_enable = defer;
+}
+
+/* SCORA-FIX */
+bool BladerfDevice::is_open() {
+    return device != nullptr;
 }
 
 int BladerfDevice::configure_channel(struct channel_config *c){
@@ -236,25 +330,33 @@ int BladerfDevice::enable_rx_channels(struct channel_config *ref_rx_config, stru
         std::cout << "Channel: " << radar_rx_config->channel << ", gain mode: " << radar_rx_config->gain_mode << std::endl;
     }
     
+    /* SCORA-FIX: husk RX-strom-oppsettet, slik at det kan gjoeres senere (se config_rx_sync) */
+    d_rx_layout = rx_channel_layout;
+    d_rx_buf = *buf_config;
+    d_rx_sync_pending = true;
+
     /* Configure the device's RX channels for use with the
     * synchronous
-    * interface. SC16 Q11 samples *with* metadata are used. */
- 
-    status = bladerf_sync_config(device, rx_channel_layout, 
-                                 BLADERF_FORMAT_SC16_Q11_META, buf_config->num_buffers, 
-                                 buf_config->buffer_size, buf_config->num_transfers,timeout_ms);
-
-    if (status != 0) {
-        fprintf(stderr, "Failed to configure RX sync interface: %s\n",
-        bladerf_strerror(status));
-        return status;
-    }else{
-        std::cout << "RX sync interface configured. num_buffers:  "<< buf_config->num_buffers 
-            << ", buffer_size: " << buf_config->buffer_size 
-            << ", num_transfers: " << buf_config->num_transfers 
-            << ", timeout_ms: " << timeout_ms << std::endl;
+    * interface. SC16 Q11 samples *with* metadata are used.
+    * SCORA-FIX: med d_rx_sync_last gjoeres dette foerst etter at begge RX-kanalene er paa. */
+    if (!d_rx_sync_last) {
+        status = config_rx_sync();
+        if (status != 0) {
+            return status;
+        }
     }
-    
+
+    /* SCORA-FIX: husk hvilke RX-kanaler som er satt opp */
+    d_ch_radar_rx = radar_rx_config->channel;
+    d_has_ref_rx = (rx_channel_layout == BLADERF_RX_X2);
+    if (d_has_ref_rx) {
+        d_ch_ref_rx = ref_rx_config->channel;
+    }
+    if (d_defer_enable) {
+        std::cout << "SCORA-FIX: RX satt opp, skrus paa etter frekvenslisten" << std::endl;
+        return 0;
+    }
+
     /**
      * Enable rx channels
      * */
@@ -263,6 +365,7 @@ int BladerfDevice::enable_rx_channels(struct channel_config *ref_rx_config, stru
         std::cerr << "RADAR_RX enable failed" << std::endl;
         return status;
     }else{
+        d_on_radar_rx = true; /* SCORA-FIX */
         std::cout << "RADAR_RX enalbed" << std::endl;
     }
 
@@ -272,10 +375,44 @@ int BladerfDevice::enable_rx_channels(struct channel_config *ref_rx_config, stru
             std::cerr << "REF_RX enable failed" << std::endl;
             return status;
         }else{
+            d_on_ref_rx = true; /* SCORA-FIX */
             std::cout << "REF_RX enalbed" << std::endl;
         }
     }
+    /* SCORA-FIX: RX-strommen settes opp naa, etter at begge kanalene er paa */
+    if (d_rx_sync_pending) {
+        status = config_rx_sync();
+    }
     return status;
+}
+
+/* SCORA-FIX (19.11.2026): sett opp RX-strommen (bladerf_sync_config) med lagret oppsett.
+ * Naar REF_RX skrus paa mens RADAR_RX allerede er paa, stopper og starter libbladeRF
+ * hele RX-strommen (be_toggle i rfic_fpga.c). Er strommen satt opp, ligger det
+ * USB-overfoeringer underveis som kan gaa tapt ("Transfer timed out") eller laase
+ * USB-brikken ("Received short transfer" -> NIOS timeout). Med d_rx_sync_last
+ * settes strommen derfor opp foerst etter at begge RX-kanalene er paa. */
+int BladerfDevice::config_rx_sync(){
+    int status = bladerf_sync_config(device, d_rx_layout,
+                                     BLADERF_FORMAT_SC16_Q11_META, d_rx_buf.num_buffers,
+                                     d_rx_buf.buffer_size, d_rx_buf.num_transfers, timeout_ms);
+    if (status != 0) {
+        fprintf(stderr, "Failed to configure RX sync interface: %s\n",
+        bladerf_strerror(status));
+        return status;
+    }
+    d_rx_sync_pending = false;
+    std::cout << "RX sync interface configured. num_buffers:  "<< d_rx_buf.num_buffers
+        << ", buffer_size: " << d_rx_buf.buffer_size
+        << ", num_transfers: " << d_rx_buf.num_transfers
+        << ", timeout_ms: " << timeout_ms
+        << (d_rx_sync_last ? " (SCORA-FIX: etter at RX-kanalene er paa)" : "") << std::endl;
+    return 0;
+}
+
+/* SCORA-FIX */
+void BladerfDevice::set_rx_sync_last(bool last){
+    d_rx_sync_last = last;
 }
 
 
@@ -346,6 +483,17 @@ int BladerfDevice::enable_tx_channels(struct channel_config *ref_tx_config, stru
             << ", timeout_ms: " << timeout_ms << std::endl;
     }
 
+    /* SCORA-FIX: husk hvilke TX-kanaler som er satt opp */
+    d_ch_radar_tx = radar_tx_config->channel;
+    d_has_ref_tx = (tx_channel_layout == BLADERF_TX_X2);
+    if (d_has_ref_tx) {
+        d_ch_ref_tx = ref_tx_config->channel;
+    }
+    if (d_defer_enable) {
+        std::cout << "SCORA-FIX: TX satt opp, skrus paa etter frekvenslisten" << std::endl;
+        return 0;
+    }
+
     /**
      * Enable the TX channels
      * */
@@ -354,8 +502,9 @@ int BladerfDevice::enable_tx_channels(struct channel_config *ref_tx_config, stru
         std::cerr << "RADAR_TX enable failed" << std::endl;
         return status;
     }else{
+        d_on_radar_tx = true; /* SCORA-FIX */
         std::cout << "RADAR_TX enalbed" << std::endl;
-    } 
+    }
 
     if(tx_channel_layout == BLADERF_TX_X2){
         status = bladerf_enable_module(device, ref_tx_config->channel, true);
@@ -363,6 +512,7 @@ int BladerfDevice::enable_tx_channels(struct channel_config *ref_tx_config, stru
             std::cerr << "REF_TX enable failed" << std::endl;
             return status;
         }else{
+            d_on_ref_tx = true; /* SCORA-FIX */
             std::cout << "REF_TX enalbed" << std::endl;
         }
     }
@@ -399,7 +549,11 @@ int BladerfDevice::enable_channels(struct channel_config *radar_tx_config, struc
         return status;
     }
     
-    std::cout << "TX and RX channels enabled" << std::endl;
+    if (d_defer_enable) {
+        std::cout << "TX and RX channels configured (SCORA-FIX: not enabled yet)" << std::endl;
+    } else {
+        std::cout << "TX and RX channels enabled" << std::endl;
+    }
     return status;
 }
 

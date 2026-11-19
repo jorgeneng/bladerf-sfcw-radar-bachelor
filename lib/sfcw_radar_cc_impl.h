@@ -173,12 +173,21 @@ private:
     bool d_fix_reuse_qt = false; /**< SCORA_FIX_REUSE_QT */
     int d_sweep_count = 0;      /**< antall sweep siden oppstart */
     bool d_effekt_mode = false; /**< scan-melding 3: kontinuerlig uten omstart (effektmaaling) */
+    bool d_fix_late_enable = true; /**< SCORA_FIX_LATE_ENABLE: skru paa strommene etter frekvenslisten */
+    bool d_fix_rx_sync_last = true; /**< SCORA_FIX_RX_SYNC_LAST: RX-strom settes opp etter RX-kanalene */
 
     /**
-     * SCORA-FIX: lukk og aapne bladeRF, sett opp kanaler og quick tune paa nytt
+     * SCORA-FIX: lukk og aapne bladeRF, sett opp kanaler og quick tune paa nytt.
+     * Proever to ganger (med 1 s pause) foer den gir opp.
      * @return 0 if success
      * */
     int reopen_device();
+
+    /**
+     * SCORA-FIX: ett forsoek paa omstart (brukes av reopen_device)
+     * @return 0 if success
+     * */
+    int reopen_once(int attempt);
 
     /**
      * SCORA-FIX: send og motta en puls som ikke lagres (tar oppstartsfeilen)
