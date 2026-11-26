@@ -12,6 +12,7 @@ Samme metode som i artikkelen (script/RangingEx.ipynb):
 Bruk (lovlig 2,4 GHz-oppsett, 40 x 2 MHz):
   python3 scora_ascan.py --tom data/tom --maal data/maal_2m data/maal_3m --freq-step 2e6
   python3 scora_ascan.py --tom data/tom --maal data/maal_2m --freq-step 2e6 --skip-first 1 --rmin 2 --offset 0.5
+  python3 scora_ascan.py --tom data/tom --maal data/maal_4m --freq-step 11.75e6 --rmin 2.5 --rmax 8
 
 Med driftkurve og margin (tom-maaling tatt til slutt i feltprosedyren):
   python3 scora_ascan.py --tom data/tomstart --tom-slutt data/tomslutt \
@@ -222,6 +223,9 @@ def main():
                    help="minste andel steg med gyldig referanse for at et sveip brukes (0-1)")
     p.add_argument("--rmin", type=float, default=0.3,
                    help="ignorer topper naermere enn dette (m) ved toppsoek")
+    p.add_argument("--rmax", type=float, default=None,
+                   help="ignorer topper lenger unna enn dette (m) ved toppsoek. "
+                        "Som --rmin gjelder den avstanden FOER offset er trukket fra")
     p.add_argument("--ut", default="ascan.png", help="filnavn for plottet")
     args = p.parse_args()
 
@@ -230,6 +234,12 @@ def main():
     dR = C / (2 * n * args.freq_step)
     rng = np.arange(n) * dR - args.offset
     mask = (np.arange(n) * dR) >= args.rmin
+    if args.rmax is not None:
+        if args.rmax <= args.rmin:
+            p.error("--rmax maa vaere stoerre enn --rmin")
+        mask &= (np.arange(n) * dR) <= args.rmax
+        print(f"Soekeomraade: {args.rmin:g}-{args.rmax:g} m foer offset "
+              f"({args.rmin-args.offset:.2f}-{args.rmax-args.offset:.2f} m etter offset)")
     print(f"Frekvensplan: {meta['start_freq']/1e9:.3f} GHz + {n} x {args.freq_step/1e6:g} MHz"
           f"  ->  bin {dR*100:.1f} cm, maks {n*dR:.1f} m")
 

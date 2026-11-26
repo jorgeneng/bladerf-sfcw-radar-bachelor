@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0
 #
 # GNU Radio Python Flow Graph
-# Title: sfcw_FIX_1G_2G4
+# Title: sfcw_1G_2G4_120
 # GNU Radio version: 3.10.12.0
 
 from PyQt5 import Qt
@@ -30,9 +30,9 @@ from gnuradio import eng_notation
 class sfcw_radar_gui(gr.top_block, Qt.QWidget):
 
     def __init__(self):
-        gr.top_block.__init__(self, "sfcw_FIX_1G_2G4", catch_exceptions=True)
+        gr.top_block.__init__(self, "sfcw_1G_2G4_120", catch_exceptions=True)
         Qt.QWidget.__init__(self)
-        self.setWindowTitle("sfcw_FIX_1G_2G4")
+        self.setWindowTitle("sfcw_1G_2G4_120")
         qtgui.util.check_set_qss()
         try:
             self.setWindowIcon(Qt.QIcon.fromTheme('gnuradio-grc'))
@@ -79,7 +79,7 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         self.lp_dec = lp_dec = 1
         self.isChirp = isChirp = True
         self.freq_step = freq_step = 11.75e6
-        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261110_FIX/test'
+        self.file_prefix = file_prefix = '/home/jorenge/bladerf_sfcw_radar/data/20261117_test_fjellhall/Maaleserienr8/person_1m25'
         self.cw_freq = cw_freq = 100e3
         self.cut_off = cut_off = chirp_bandwidth*1.2
 
@@ -112,7 +112,7 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         self._file_prefix_tool_bar.addWidget(Qt.QLabel("'file_prefix'" + ": "))
         self._file_prefix_line_edit = Qt.QLineEdit(str(self.file_prefix))
         self._file_prefix_tool_bar.addWidget(self._file_prefix_line_edit)
-        self._file_prefix_line_edit.editingFinished.connect(
+        self._file_prefix_line_edit.returnPressed.connect(
             lambda: self.set_file_prefix(str(str(self._file_prefix_line_edit.text()))))
         self.top_grid_layout.addWidget(self._file_prefix_tool_bar, 2, 2, 1, 1)
         for r in range(2, 3):
@@ -135,6 +135,14 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         for r in range(2, 3):
             self.top_grid_layout.setRowStretch(r, 1)
         for c in range(3, 4):
+            self.top_grid_layout.setColumnStretch(c, 1)
+        self.scan_effekt = _scan_effekt_toggle_button = qtgui.MsgPushButton('Effektmaaling', '',3,"default","default")
+        self.scan_effekt = _scan_effekt_toggle_button
+
+        self.top_grid_layout.addWidget(_scan_effekt_toggle_button, 1, 4, 1, 1)
+        for r in range(1, 2):
+            self.top_grid_layout.setRowStretch(r, 1)
+        for c in range(4, 5):
             self.top_grid_layout.setColumnStretch(c, 1)
         self.scan_cont = _scan_cont_toggle_button = qtgui.MsgPushButton('scan_cont', '',2,"default","default")
         self.scan_cont = _scan_cont_toggle_button
@@ -162,6 +170,7 @@ class sfcw_radar_gui(gr.top_block, Qt.QWidget):
         # Connections
         ##################################################
         self.msg_connect((self.scan_cont, 'pressed'), (self.sfcwRadar_sfcw_radar_cc_0, 'scan'))
+        self.msg_connect((self.scan_effekt, 'pressed'), (self.sfcwRadar_sfcw_radar_cc_0, 'scan'))
         self.msg_connect((self.scan_once, 'pressed'), (self.sfcwRadar_sfcw_radar_cc_0, 'scan'))
         self.connect((self.blocks_stream_to_vector_1_0_0, 0), (self.sfcwRadar_rawSamplesSink_0, 0))
         self.connect((self.blocks_stream_to_vector_1_0_1, 0), (self.sfcwRadar_rawSamplesSink_0, 1))
