@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scora_ascan.py - Lag A-scan med "sky"-kalibrering fra SCORA-opptak (rawSamplesSink)
+ascan_analyse.py - Lag A-scan med "sky"-kalibrering fra SCORA-opptak (rawSamplesSink)
 
 Samme metode som i artikkelen (script/RangingEx.ipynb):
   1. Les ekko (rx) og referanse (ref) for hvert sveip
@@ -10,18 +10,18 @@ Samme metode som i artikkelen (script/RangingEx.ipynb):
   4. IFFT -> range-profil i dB, x-akse i meter
 
 Bruk (lovlig 2,4 GHz-oppsett, 40 x 2 MHz):
-  python3 scora_ascan.py --tom data/tom --maal data/maal_2m data/maal_3m --freq-step 2e6
-  python3 scora_ascan.py --tom data/tom --maal data/maal_2m --freq-step 2e6 --skip-first 1 --rmin 2 --offset 0.5
-  python3 scora_ascan.py --tom data/tom --maal data/maal_4m --freq-step 11.75e6 --rmin 2.5 --rmax 8
+  python3 ascan_analyse.py --tom data/tom --maal data/maal_2m data/maal_3m --freq-step 2e6
+  python3 ascan_analyse.py --tom data/tom --maal data/maal_2m --freq-step 2e6 --skip-first 1 --rmin 2 --offset 0.5
+  python3 ascan_analyse.py --tom data/tom --maal data/maal_4m --freq-step 11.75e6 --rmin 2.5 --rmax 8
 
 Med driftkurve og margin (tom-maaling tatt til slutt i feltprosedyren):
-  python3 scora_ascan.py --tom data/tomstart --tom-slutt data/tomslutt \
+  python3 ascan_analyse.py --tom data/tomstart --tom-slutt data/tomslutt \
       --maal data/ref_4m85 data/person_4m85 --freq-step 5e6 --rmin 3
 
 --freq-step er PAAKREVD: den lagres ikke i _meta.json, og feil verdi gir feil avstandsakse.
 
 Test paa forfatternes egne opptak (de brukte 5 MHz steg i disse):
-  python3 scora_ascan.py --tom script/freeSpace_0 \
+  python3 ascan_analyse.py --tom script/freeSpace_0 \
       --maal script/freeSpace_1 script/freeSpace_2 script/freeSpace_3 --freq-step 5e6
   -> topper paa ca. 3.5, 6.8 og 10.3 m (artikkelen: 3.54, 6.85, 10.39 m)
 
