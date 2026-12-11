@@ -1,9 +1,1 @@
-send_failures: 0
-past timestamp failures: 1
-Overrun errors: 0
-number_tuning: 160
-past_timestamp_error_rate: 0.00625
-overrun_error_rate: 0
-tuning_time: 1198.76
-pulse_time: 1198.76
-15
+send_failures,recv_failures,tune_events, error_rate
